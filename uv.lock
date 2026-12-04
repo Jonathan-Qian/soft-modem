@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11, <3.13"
 resolution-markers = [
     "python_full_version >= '3.12' and sys_platform == 'win32'",
@@ -34,6 +34,40 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/25/1e/faf0f247f6f881b98fc4d6d07e14085cb89d13665084e6d6ac1dc2c03d0b/asttokens-3.0.2.tar.gz", hash = "sha256:3ecdbd8f2cc195f53ccada3a613538bb5f9ef6f6869129f13e03c30a677b8fe2", size = 63136, upload-time = "2026-07-12T03:31:49.084Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d4/2b/04b8a15f3a1c77bc79ddf5c73875327f34b4fa75982df2b76e45e402d364/asttokens-3.0.2-py3-none-any.whl", hash = "sha256:9da13157f5b28becde0bd374fc677dcd3c290614264eff096f167c469cd9f933", size = 28702, upload-time = "2026-07-12T03:31:47.542Z" },
+]
+
+[[package]]
+name = "bitarray"
+version = "3.12.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/a9/dd/2d32d976eb43ce44cf7223087d0e4d6b566e8c49cbe62f24cac466c79580/bitarray-3.12.0.tar.gz", hash = "sha256:5c233183f1f2ee9614d706af75091988e40f1386763c6d81dbd96a61284f543f", size = 186999, upload-time = "2026-10-09T19:35:26.876Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c3/80/60c3c17359a5c98a3fb5ec9f2440f4ab43a8172672611b42557b2a7c8c06/bitarray-3.12.0-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:24bf2430d7658f05c6ef56cd0a82da180dd8e0f403beba948f01b39394bc1759", size = 182216, upload-time = "2026-10-09T19:32:11.521Z" },
+    { url = "https://files.pythonhosted.org/packages/fa/1c/a4543c4c9b7e66a37e9400ca65bd05f8760c6f2056441f704ba226cc4ea7/bitarray-3.12.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:47a22504207935a0cd67e20d461575bffe79357889b57b4dcb8aeb1132816fe8", size = 178476, upload-time = "2026-10-09T19:32:12.991Z" },
+    { url = "https://files.pythonhosted.org/packages/f7/8e/e097de58d8a1bc83986ba4b25cd254f19dd4271fe7401ac424acf2c57d60/bitarray-3.12.0-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:38ed30bb45f84365584e78e95165bd4bc1f0a1afb2cf889547240ec19e8fee3c", size = 391940, upload-time = "2026-10-09T19:32:14.429Z" },
+    { url = "https://files.pythonhosted.org/packages/d1/9d/84253415030c38ccce783939930c709b3931920a0ca95319b16f276a044f/bitarray-3.12.0-cp311-cp311-manylinux2014_ppc64le.manylinux_2_17_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:7986524eabb5b12b99c5a3ca82a7eefb5b9355e471c4176825fa120783bc2e6c", size = 416031, upload-time = "2026-10-09T19:32:15.895Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/5a/7680fd8d29130c21d1f341a99265b236670214a819cf5519eddd41b80fda/bitarray-3.12.0-cp311-cp311-manylinux2014_s390x.manylinux_2_17_s390x.manylinux_2_28_s390x.whl", hash = "sha256:11037d73c147277d3638e52d65c20611122b9a4c3f508a74e24a32b7bff363b0", size = 430488, upload-time = "2026-10-09T19:32:17.453Z" },
+    { url = "https://files.pythonhosted.org/packages/8d/6e/d8e780284e03ca280197a45d9afc567d26e8036f1c55e1f8fc5bc7885a27/bitarray-3.12.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:2855194e56c60c41dabf28544cc0a8b41366c9554b44ce78c5018ac867729f92", size = 394451, upload-time = "2026-10-09T19:32:18.867Z" },
+    { url = "https://files.pythonhosted.org/packages/dc/09/759086ada687bd4d7d649e7b1e8c686844aa368f1a58af91bf81f04fae44/bitarray-3.12.0-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:6cc58352539525a5d6c97a80d90f5251aea60a11f3324a617720abe82081a308", size = 389896, upload-time = "2026-10-09T19:32:20.347Z" },
+    { url = "https://files.pythonhosted.org/packages/de/f4/1386c0e2cd8d2308922cfca497a56b972ad50022d9da2dfc4e77757d11a2/bitarray-3.12.0-cp311-cp311-musllinux_1_2_ppc64le.whl", hash = "sha256:fdd64f086d0c64771f348f5fb7b6fffe5575afea8031b38ee20b44d8e3c37027", size = 413573, upload-time = "2026-10-09T19:32:21.881Z" },
+    { url = "https://files.pythonhosted.org/packages/29/9c/c8a96676a426d0fe2aa69d2b73ef5ea2aa201be8301d59a38cd99b36f37a/bitarray-3.12.0-cp311-cp311-musllinux_1_2_s390x.whl", hash = "sha256:189c5e3b4d9c79034fdb8f4b25fbe6f9b366d8bd8e6bc5f5dc0fd16408b62a3c", size = 411481, upload-time = "2026-10-09T19:32:23.342Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/4e/043cbc3659b748175fac10957e2b72ab60682353856831fd80788a2b46bd/bitarray-3.12.0-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:a7dbf0cc42ad0187b6fc6ce93a4b560c401de7fcb46406a4f8e1e2d747287b97", size = 391920, upload-time = "2026-10-09T19:32:24.793Z" },
+    { url = "https://files.pythonhosted.org/packages/e1/9e/4891ac1965a475ce14b8d982c1425d81f2323c09b0094ca5f2fa0bdf2f84/bitarray-3.12.0-cp311-cp311-win32.whl", hash = "sha256:69c20d3b921b68730a18e9b79d11cc1c2e325ba2801d7958f8cee786eaa6fb5c", size = 172228, upload-time = "2026-10-09T19:32:26.379Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/74/2340b1479d548d98400531c80afcf0a5fda2833e2a34cbc2750e15f6e0f7/bitarray-3.12.0-cp311-cp311-win_amd64.whl", hash = "sha256:cac3e25ed07cead040b3d8844a7d412fad97a7ac976a29c775be2b475f9d89fe", size = 182742, upload-time = "2026-10-09T19:32:27.85Z" },
+    { url = "https://files.pythonhosted.org/packages/57/1f/6cebe45b70530bbee21f2236fa5699fc4d0874fd4909acfd3e0a10b05e64/bitarray-3.12.0-cp311-cp311-win_arm64.whl", hash = "sha256:9647db3a2ad5d8bcf9abc54820eb8bf0229a32428af611bc014aa70a580a170a", size = 179710, upload-time = "2026-10-09T19:32:29.509Z" },
+    { url = "https://files.pythonhosted.org/packages/4a/1d/2e59d5ec824b5cf1e876ef59ccd936eda47987e09b539a7eb193a7aa04e4/bitarray-3.12.0-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:81b931799aceb420bba8290d86352bd2ffd16732aeff0e890f1c5e34a623570f", size = 182542, upload-time = "2026-10-09T19:32:30.998Z" },
+    { url = "https://files.pythonhosted.org/packages/e1/85/050118544afa25e263f501683e67787476549ef49b50ccc3ceb3ded52a1f/bitarray-3.12.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:9192af55f5185c53dc1b2d3826dbd513c13c2bb818c138a287d9f1ceef0d2e3d", size = 178413, upload-time = "2026-10-09T19:32:32.546Z" },
+    { url = "https://files.pythonhosted.org/packages/3a/ee/9e0f1edd2485a065da7d2403fcd31581b81aafb4054cfa27335da83a02f1/bitarray-3.12.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:20a2bc8f6125af8c2fcf0b5434a1ed4dc8c70d034ed719f857551dc6942cabdc", size = 394622, upload-time = "2026-10-09T19:32:34.093Z" },
+    { url = "https://files.pythonhosted.org/packages/ad/ce/980bdaf82c7f68792ce981fbc6b2ae7862df3593a1a968b34a595b8a8d65/bitarray-3.12.0-cp312-cp312-manylinux2014_ppc64le.manylinux_2_17_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:09b74c9a8bcc489bea0d9d68d8b4560a5fbc8bac8a0b6ec3ec01d2099ed8d94e", size = 418260, upload-time = "2026-10-09T19:32:35.788Z" },
+    { url = "https://files.pythonhosted.org/packages/07/3e/d001f9541b1ebc84b18dad48e93fc93fcd2dd8021897cada6927d97f7b7c/bitarray-3.12.0-cp312-cp312-manylinux2014_s390x.manylinux_2_17_s390x.manylinux_2_28_s390x.whl", hash = "sha256:ff4ad5d7c5aedc08020b3e194f9c6c0fbf401a3eba75645631a0ad989660bc9a", size = 433416, upload-time = "2026-10-09T19:32:37.396Z" },
+    { url = "https://files.pythonhosted.org/packages/96/cf/3b17185f77817bf4a011fbf1b3368df96aa76271443d3dc8bd62bb7ea88d/bitarray-3.12.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:f63b3d7f0347f6eb5c7d651a4bc5ea9ffe713252ce0ad682fd0c4e3e217fa249", size = 398549, upload-time = "2026-10-09T19:32:39.018Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/9d/6d9beb16cfca98835b275e02723500b00c08bda16b58d95a2367326b7dcc/bitarray-3.12.0-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:4e2f619ae16b370303de2e6b1842a4d75f17c9dbe7c3ec40b8d6045ab162b5da", size = 392145, upload-time = "2026-10-09T19:32:40.57Z" },
+    { url = "https://files.pythonhosted.org/packages/c7/1a/7802b8f72791ff2d4947df3439e9ace5fa489bb7f1cfcbbcc4a2c5c343dc/bitarray-3.12.0-cp312-cp312-musllinux_1_2_ppc64le.whl", hash = "sha256:918872c2200dc8d39a00a5a08c9c8fd275dbb08208c5dd4b099af4a03f38f77d", size = 416012, upload-time = "2026-10-09T19:32:42.307Z" },
+    { url = "https://files.pythonhosted.org/packages/99/ae/86369ea04b3b3d777bf27081ea1cb0b332b65e1d1cbe0422b6a64c7f6f0c/bitarray-3.12.0-cp312-cp312-musllinux_1_2_s390x.whl", hash = "sha256:bf5e6c0e409d5b203fa5463c40fff9023dc9b0e0c5a92ee3e5e2f6217e92ae69", size = 414795, upload-time = "2026-10-09T19:32:44.039Z" },
+    { url = "https://files.pythonhosted.org/packages/a9/cf/933b46898b54d2edc9dc8a24eeeff63dc8b3ad80d82b40d66a4b26ea0a58/bitarray-3.12.0-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:0c8213cee7a60ee803ae9b9767c5569f8dc49698e9b7f8445a7742edc988e691", size = 395374, upload-time = "2026-10-09T19:32:45.67Z" },
+    { url = "https://files.pythonhosted.org/packages/83/0f/023a1131a6535156a25d2ce58d23391958295c1e653c0c688244e1fac835/bitarray-3.12.0-cp312-cp312-win32.whl", hash = "sha256:79ed46ca11c081da667d5c4ec56e1466b918b39330b3a1407f108c3af9d45654", size = 172524, upload-time = "2026-10-09T19:32:47.485Z" },
+    { url = "https://files.pythonhosted.org/packages/a6/e7/ae95b4113ef91cdb6ab0561e1548743f1a596558fa3430995a40620b7d8e/bitarray-3.12.0-cp312-cp312-win_amd64.whl", hash = "sha256:7e898c8ed0751e3deedaf48a70580e6ba63b0e336c050bee3ecc164ee3b338b2", size = 183048, upload-time = "2026-10-09T19:32:49.009Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/48/6f4a16fb1032ca7af309ed79b59a78209a9a310a5547c91aeadd234758af/bitarray-3.12.0-cp312-cp312-win_arm64.whl", hash = "sha256:4ac10f1755327df592a2f7405823b572378ea19c41cdc08d62c28d9f263eb345", size = 179594, upload-time = "2026-10-09T19:32:50.55Z" },
 ]
 
 [[package]]
@@ -1144,6 +1178,7 @@ name = "soft-modem"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "bitarray" },
     { name = "ipykernel" },
     { name = "matplotlib" },
     { name = "sionna" },
@@ -1156,8 +1191,14 @@ dependencies = [
     { name = "torchvision", version = "0.29.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
 ]
 
+[package.dev-dependencies]
+dev = [
+    { name = "bitarray" },
+]
+
 [package.metadata]
 requires-dist = [
+    { name = "bitarray", specifier = ">=3.12.0" },
     { name = "ipykernel", specifier = ">=7.3.0" },
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "sionna", specifier = ">=2.1.0" },
@@ -1166,6 +1207,9 @@ requires-dist = [
     { name = "torchaudio", specifier = ">=2.11.0", index = "https://download.pytorch.org/whl/cpu" },
     { name = "torchvision", specifier = ">=0.29.0", index = "https://download.pytorch.org/whl/cpu" },
 ]
+
+[package.metadata.requires-dev]
+dev = [{ name = "bitarray", specifier = ">=3.12.0" }]
 
 [[package]]
 name = "stack-data"
