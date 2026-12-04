@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.11, <3.13" 
 dependencies = [
+    "bitarray>=3.12.0",
     "ipykernel>=7.3.0",
     "matplotlib>=3.11.2",
     "sionna>=2.1.0",
@@ -26,3 +27,8 @@ explicit = true
 torch = { index = "pytorch-cpu" }
 torchvision = { index = "pytorch-cpu" }
 torchaudio = { index = "pytorch-cpu" }
+
+[dependency-groups]
+dev = [
+    "bitarray>=3.12.0",
+]
