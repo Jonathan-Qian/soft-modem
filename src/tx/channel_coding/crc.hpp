@@ -2,8 +2,8 @@
  * Implementation of CRC as defined in 3GPP TS 38.212 5.1.
  */
 
-#ifndef CRC_ENGINE_HPP
-#define CRC_ENGINE_HPP
+#ifndef CRC_HPP
+#define CRC_HPP
 
 #include <cstdint>
 #include <cstddef>
@@ -120,4 +120,4 @@ constexpr crc_t<width> compute_bits(const CRCTable<width>& table, const uint8_t*
 }
 } // namespace crc
 
-#endif // CRC_ENGINE_HPP
+#endif // CRC_HPP
