@@ -426,6 +426,19 @@ inline constexpr BaseGraph bg2 {
         detail::bg2_shifts[7],
     }}
 };
+
+inline std::span<const uint16_t> modulo_shifts(const BaseGraph& bg, uint16_t z_c, uint8_t i_ls, std::span<uint16_t> shift_buffer) {
+    assert(z_c >= 2 && z_c <= 384);
+    assert(i_ls < 8);
+
+    const auto base_shifts = bg.shifts[i_ls];
+
+    for (int i = 0; i < base_shifts.size(); ++i) {
+        shift_buffer[i] = base_shifts[i] % z_c;
+    }
+
+    return shift_buffer.first(base_shifts.size());
+}
 } // namespace ldpc_base_graph
 
 #endif
