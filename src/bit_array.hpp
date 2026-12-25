@@ -114,6 +114,39 @@ public:
         num_bits += width;
     }
 
+    constexpr void append_zero_bits(size_t count) {
+        assert(count <= capacity() - num_bits);
+
+        if (count == 0) return;
+
+        size_t byte_idx = num_bits >> 3;
+        const size_t used_in_byte = num_bits & 7;
+        const size_t end_bit = num_bits + count;
+        const size_t end_byte = ((end_bit - 1) >> 3) + 1;
+
+        if (used_in_byte > 0) {
+            const uint8_t keep_mask = static_cast<uint8_t>(0xFFU << (8 - used_in_byte));
+
+            buffer[byte_idx] &= keep_mask;
+            ++byte_idx;
+        }
+
+        if (byte_idx < end_byte) {
+            const size_t zero_bytes = end_byte - byte_idx;
+
+            if (std::is_constant_evaluated()) {
+                for (size_t i = 0; i < zero_bytes; ++i) {
+                    buffer[byte_idx + i] = 0;
+                }
+            }
+            else {
+                std::memset(buffer.data() + byte_idx, 0, zero_bytes);
+            }
+        }
+
+        num_bits = end_bit;
+    }
+
     constexpr void load_from_bytes(std::span<const uint8_t> bytes) {
         assert(bytes.size() * 8 <= capacity());
         num_bits = bytes.size() * 8;
@@ -131,11 +164,12 @@ public:
     }
 
     // Zero-copy view of a byte-aligned sub-region (e.g., Code Block segmentation)
-    constexpr PackedBitArray slice_bytes(size_t byte_offset, size_t num_bits) {
-        const size_t req_bytes = (num_bits + 7) / 8;
-        assert(byte_offset + req_bytes <= buffer.size());
+    constexpr PackedBitArray slice_bytes(size_t byte_offset, size_t slice_bits) {
+        const size_t req_bytes = (slice_bits + 7) / 8;
+        const size_t active = byte_count();
+        assert(byte_offset <= active && req_bytes <= active - byte_offset);
 
-        return PackedBitArray(buffer.subspan(byte_offset, req_bytes), num_bits);
+        return PackedBitArray(buffer.subspan(byte_offset, req_bytes), slice_bits);
     }
 
     constexpr uint8_t* data() { return buffer.data(); }
