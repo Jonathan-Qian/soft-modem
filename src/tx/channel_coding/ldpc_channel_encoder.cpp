@@ -1,6 +1,7 @@
 #include <cassert>
 #include "ldpc_channel_encoder.hpp"
 #include "crc.hpp"
+#include "ldpc_cyclic_block.hpp"
 
 void LDPCChannelEncoder::encode(const PackedBitArray& tb, PackedBitArray& out, float code_rate) {
     // Base graph selection
@@ -43,7 +44,7 @@ void LDPCChannelEncoder::encode(const PackedBitArray& tb, PackedBitArray& out, f
 
     // Base graph shift reduction
     // P_i,j = mod(V_i,j, Z_c) in 3GPP TS 38.212 5.3.2.
-    const auto reduced_shifts = ldpc_base_graph::modulo_shifts(bg, lifting_size_info.z_c, lifting_size_info.i_ls, reduced_shifts_buffer);
+    const auto reduced_shifts = ldpc_base_graph::modulo_csc_shifts(bg, lifting_size_info.z_c, lifting_size_info.i_ls, reduced_shifts_buffer);
 
     // TB CRC
     // Specified in 3GPP TS 38.212 6.2.2 and 7.2.1.
@@ -55,8 +56,8 @@ void LDPCChannelEncoder::encode(const PackedBitArray& tb, PackedBitArray& out, f
     PackedBitArray codeword(cw_buffer); // num_bits is set to 0 by default which is appropriate because we are reusing the buffer
     const uint16_t num_initial_punctured_bits = 2 * lifting_size_info.z_c;
     
-    for (int i = 0; i < num_cbs; ++i) {
-        const bool is_last_cb = i + 1 == num_cbs;
+    for (int r = 0; r < num_cbs; ++r) {
+        const bool is_last_cb = r + 1 == num_cbs;
         const uint16_t subspan_length = (is_last_cb ? cb_payload_length - tb_crc_length : cb_payload_length) / 8;
 
         codeword.load_from_bytes(tb.active_bytes().subspan(tb_byte_offset, subspan_length));
@@ -87,5 +88,32 @@ void LDPCChannelEncoder::encode(const PackedBitArray& tb, PackedBitArray& out, f
         // We could still skip appending zero bits if we treat the range as implicit zeroes, but for the sake of keeping things simple, we will, for now, append zero bits.
         const uint16_t filler_start = cb_payload_and_cb_crc_length - num_initial_punctured_bits; // inclusive
         const uint16_t filler_end = total_sys_bits - num_initial_punctured_bits; // exclusive
+
+        // LDPC encode
+        // Generate N + 2Z_c - K parity bits such that the parity matrix H multipled with the codeword equals 0 in 3GPP TS 38.212 5.3.2.
+        // We are solving for the codeword and H comes from the selected (lifted) base graph and circular permutation matrices.
+
+        // Inner array size: the lifting size is at most 384 and divide by 8 bits per byte to get 48.
+        // Outer array size: there are at most 46 rows in either base graph (max(46, 42)).
+        std::array<std::array<uint8_t, 48>, 46> accumulated_shifted_sys_block_buffers{};
+
+        for (size_t i = 0; i < bg.num_sys_cols; ++i) {
+            const size_t cb_bit_offset = i * lifting_size_info.z_c;
+
+            // We don't need to XOR columns that are comprised fully of filler bits (treated as 0) since XORing something with 0 does nothing.
+            if (cb_bit_offset >= cb_payload_and_cb_crc_length) break;
+
+            const auto col = ldpc_base_graph::csc_column(bg, reduced_shifts, i);
+            const auto sys_block = CyclicBlock::from_packed(codeword.active_bytes(), i * lifting_size_info.z_c, lifting_size_info.z_c);
+
+            for (size_t j = 0; j < col.rows.size(); ++j) {
+                const auto row_idx = col.rows[j];
+                const auto shift = col.shifts[j];
+
+                sys_block.xor_rotated_into(accumulated_shifted_sys_block_buffers[row_idx], shift, lifting_size_info.z_c);
+            }
+        }
+
+
     }
 }

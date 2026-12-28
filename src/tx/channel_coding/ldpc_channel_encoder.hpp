@@ -19,12 +19,13 @@ private:
      * There are 8 bits in a uint8_t (byte).
      */
     std::array<uint8_t, 3264> cw_buffer{};
-    // Same buffer for base graph 1 and 2 so at most 316 (max(316, 197)) non-zero elements.
-    std::array<uint16_t, 316> reduced_shifts_buffer{};
+    // Same buffer for base graph 1 and 2 so at most 274 (max(274, 159)) CSC non-zero elements.
+    std::array<uint16_t, ldpc_base_graph::bg1.csc_num_non_zero()> reduced_shifts_buffer{};
 
     void encode(const PackedBitArray& tb, PackedBitArray& out, float code_rate);
+
 public:
-        
+
 };
 
 #endif // LDPC_CHANNEL_ENCODER_HPP

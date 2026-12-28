@@ -6,6 +6,7 @@
 #define LDPC_BASE_GRAPHS_HPP
 
 #include <array>
+#include <cassert>
 #include <cstdint>
 #include <span>
 
@@ -13,15 +14,89 @@ struct BaseGraph {
     uint8_t num;
     uint8_t num_cols;
     uint8_t num_sys_cols;
+
+    // Compressed sparse row
+    // It is used by decoding and is the primary representation.
     std::span<const uint16_t> row_ptr;
     std::span<const uint8_t> col_idx;
     std::array<std::span<const uint16_t>, 8> shifts;
 
-    constexpr size_t num_rows() const { return row_ptr.size() - 1; }
-    constexpr size_t num_non_zero() const noexcept { return col_idx.size(); }
+    // Compressed sparse column
+    // This is the secondary representation used by encoding because it is faster column-by-column.
+    // Contains elements in columns [0, num_sys_cols + 4) and omits 0-shift (elements in the base graph that are 0) identity submatrix.
+    std::span<const uint16_t> csc_col_ptr;
+    std::span<const uint8_t> csc_row_idx;
+    std::span<const uint16_t> csc_csr_edge; // maps CSC edge to CSR shifts[i_ls] index
+
+    constexpr std::size_t num_rows() const { return row_ptr.size() - 1; }
+    constexpr std::size_t num_non_zero() const { return col_idx.size(); }
+    constexpr std::size_t csc_num_cols() const { return csc_col_ptr.size() - 1; }
+    constexpr std::size_t csc_num_non_zero() const { return csc_row_idx.size(); }
 };
 
 namespace detail {
+template <std::size_t num_csc_cols, std::size_t csc_nnz>
+struct CscIndex {
+    std::array<uint16_t, num_csc_cols + 1> col_ptr{};
+    std::array<uint8_t, csc_nnz> row_idx{};
+    std::array<uint16_t, csc_nnz> csr_edge{};
+};
+
+template <std::size_t num_rows, std::size_t nnz, std::size_t num_csc_cols, std::size_t csc_nnz>
+consteval CscIndex<num_csc_cols, csc_nnz> build_csc_index(const std::array<uint16_t, num_rows + 1>& row_ptr, const std::array<uint8_t, nnz>& col_idx) {
+    CscIndex<num_csc_cols, csc_nnz> csc{};
+
+    for (std::size_t e = 0; e < nnz; ++e) {
+        if (col_idx[e] < num_csc_cols) {
+            ++csc.col_ptr[col_idx[e] + 1];
+        }
+    }
+
+    for (std::size_t c = 0; c < num_csc_cols; ++c) {
+        csc.col_ptr[c + 1] = static_cast<uint16_t>(csc.col_ptr[c + 1] + csc.col_ptr[c]);
+    }
+
+    // Outer loop walks rows ascending, keeping row_idx sorted ascending per column.
+    auto write = csc.col_ptr;
+
+    for (std::size_t r = 0; r < num_rows; ++r) {
+        for (std::size_t e = row_ptr[r]; e < row_ptr[r + 1]; ++e) {
+            const uint8_t c = col_idx[e];
+
+            if (c < num_csc_cols) {
+                const uint16_t dst = write[c]++;
+                csc.row_idx[dst] = static_cast<uint8_t>(r);
+                csc.csr_edge[dst] = static_cast<uint16_t>(e);
+            }
+        }
+    }
+
+    return csc;
+}
+
+template <std::size_t num_rows, std::size_t nnz>
+consteval bool has_identity_extension(uint8_t num_csc_cols, const std::array<uint16_t, num_rows + 1>& row_ptr, const std::array<uint8_t, nnz>& col_idx, const std::array<std::array<uint16_t, nnz>, 8>& shifts) {
+    std::size_t ext_count = 0;
+
+    for (std::size_t r = 0; r < num_rows; ++r) {
+        for (std::size_t e = row_ptr[r]; e < row_ptr[r + 1]; ++e) {
+            const uint8_t c = col_idx[e];
+
+            if (c >= num_csc_cols) {
+                if (r < 4 || c != num_csc_cols + (r - 4)) return false;
+
+                for (std::size_t ils = 0; ils < 8; ++ils) {
+                    if (shifts[ils][e] != 0) return false;
+                }
+
+                ++ext_count;
+            }
+        }
+    }
+
+    return ext_count == (num_rows - 4);
+}
+
 // Base Graph 1 (3GPP TS 38.212 Table 5.3.2-2)
 
 inline constexpr uint16_t bg1_num_non_zero = 316;
@@ -237,6 +312,13 @@ inline constexpr std::array<std::array<uint16_t, bg1_num_non_zero>, 8> bg1_shift
     },
 }};
 
+inline constexpr uint8_t bg1_csc_num_cols = static_cast<uint8_t>(bg1_num_sys_cols + 4); // 26
+inline constexpr uint16_t bg1_csc_num_non_zero = static_cast<uint16_t>(bg1_num_non_zero - (bg1_num_rows - 4)); // 274
+inline constexpr auto bg1_enc_csc = build_csc_index<bg1_num_rows, bg1_num_non_zero, bg1_csc_num_cols, bg1_csc_num_non_zero>(bg1_row_ptr, bg1_col_idx);
+
+static_assert(bg1_enc_csc.col_ptr.back() == bg1_csc_num_non_zero);
+static_assert(has_identity_extension<bg1_num_rows, bg1_num_non_zero>(bg1_csc_num_cols, bg1_row_ptr, bg1_col_idx, bg1_shifts));
+
 // Base Graph 2 (3GPP TS 38.212 Table 5.3.2-3)
 
 inline constexpr uint16_t bg2_num_non_zero = 197;
@@ -388,6 +470,13 @@ inline constexpr std::array<std::array<uint16_t, bg2_num_non_zero>, 8> bg2_shift
         0, 53, 215, 230, 0,
     },
 }};
+
+inline constexpr uint8_t bg2_csc_num_cols = static_cast<uint8_t>(bg2_num_sys_cols + 4); // 14
+inline constexpr uint16_t bg2_csc_num_non_zero = static_cast<uint16_t>(bg2_num_non_zero - (bg2_num_rows - 4)); // 159
+inline constexpr auto bg2_enc_csc = build_csc_index<bg2_num_rows, bg2_num_non_zero, bg2_csc_num_cols, bg2_csc_num_non_zero>(bg2_row_ptr, bg2_col_idx);
+
+static_assert(bg2_enc_csc.col_ptr.back() == bg2_csc_num_non_zero);
+static_assert(has_identity_extension<bg2_num_rows, bg2_num_non_zero>(bg2_csc_num_cols, bg2_row_ptr, bg2_col_idx, bg2_shifts));
 } // namespace detail
 
 namespace ldpc_base_graph {
@@ -406,7 +495,10 @@ inline constexpr BaseGraph bg1 {
         detail::bg1_shifts[5],
         detail::bg1_shifts[6],
         detail::bg1_shifts[7],
-    }}
+    }},
+    .csc_col_ptr = detail::bg1_enc_csc.col_ptr,
+    .csc_row_idx = detail::bg1_enc_csc.row_idx,
+    .csc_csr_edge = detail::bg1_enc_csc.csr_edge,
 };
 
 inline constexpr BaseGraph bg2 {
@@ -424,20 +516,69 @@ inline constexpr BaseGraph bg2 {
         detail::bg2_shifts[5],
         detail::bg2_shifts[6],
         detail::bg2_shifts[7],
-    }}
+    }},
+    .csc_col_ptr = detail::bg2_enc_csc.col_ptr,
+    .csc_row_idx = detail::bg2_enc_csc.row_idx,
+    .csc_csr_edge = detail::bg2_enc_csc.csr_edge,
 };
 
 inline std::span<const uint16_t> modulo_shifts(const BaseGraph& bg, uint16_t z_c, uint8_t i_ls, std::span<uint16_t> shift_buffer) {
-    assert(z_c >= 2 && z_c <= 384);
-    assert(i_ls < 8);
-
     const auto base_shifts = bg.shifts[i_ls];
 
-    for (int i = 0; i < base_shifts.size(); ++i) {
-        shift_buffer[i] = base_shifts[i] % z_c;
+    assert(shift_buffer.size() >= base_shifts.size());
+
+    for (std::size_t i = 0; i < base_shifts.size(); ++i) {
+        shift_buffer[i] = static_cast<uint16_t>(base_shifts[i] % z_c);
     }
 
     return shift_buffer.first(base_shifts.size());
+}
+
+inline std::span<const uint16_t> modulo_csc_shifts(const BaseGraph& bg, uint16_t z_c, uint8_t i_ls, std::span<uint16_t> shift_buffer) {
+    assert(shift_buffer.size() >= bg.csc_csr_edge.size());
+
+    const auto base_shifts = bg.shifts[i_ls];
+
+    for (std::size_t i = 0; i < bg.csc_csr_edge.size(); ++i) {
+        shift_buffer[i] = static_cast<uint16_t>(base_shifts[bg.csc_csr_edge[i]] % z_c);
+    }
+
+    return shift_buffer.first(bg.csc_csr_edge.size());
+}
+
+struct CscColumn {
+    std::span<const uint8_t> rows;
+    std::span<const uint16_t> shifts;
+};
+
+constexpr CscColumn csc_column(const BaseGraph& bg, std::span<const uint16_t> csc_shifts, std::size_t col) {
+    assert(col < bg.csc_num_cols());
+    assert(csc_shifts.size() == bg.csc_num_non_zero());
+
+    const std::size_t begin = bg.csc_col_ptr[col];
+    const std::size_t count = bg.csc_col_ptr[col + 1] - begin;
+
+    return {
+        bg.csc_row_idx.subspan(begin, count),
+        csc_shifts.subspan(begin, count),
+    };
+}
+
+// Slice a core-parity column for extension rows only (core_idx in [0, 3], skips rows 0..3).
+constexpr CscColumn csc_ext_column(const BaseGraph& bg, std::span<const uint16_t> csc_shifts, std::size_t core_idx) {
+    assert(core_idx < 4);
+
+    const auto col = csc_column(bg, csc_shifts, bg.num_sys_cols + core_idx);
+    std::size_t skip = 0;
+
+    while (skip < col.rows.size() && col.rows[skip] < 4) {
+        ++skip;
+    }
+
+    return {
+        col.rows.subspan(skip),
+        col.shifts.subspan(skip),
+    };
 }
 } // namespace ldpc_base_graph
 
