@@ -70,7 +70,7 @@ public:
         set_bit(idx, val);
     }
 
-    // Appends the lowest width bits of val MSB-first (e.g., CRC-24A/B or CRC-16)
+    // Appends the lowest width bits of val MSB-first (e.g., CRC-24A/B or CRC-16).
     constexpr void append_bits(uint64_t val, size_t width) {
         assert(width <= 64);
         assert(num_bits + width <= capacity());
@@ -147,6 +147,70 @@ public:
         num_bits = end_bit;
     }
 
+    // Appends count MSB-first packed bits from src (bit 0 = MSB of src[0]).
+    constexpr void append_packed_bits(std::span<const uint8_t> src, size_t count) {
+        assert(count <= src.size() * 8);
+        assert(count <= capacity() - num_bits);
+
+        if (count == 0) return;
+
+        const size_t full_bytes = count >> 3;
+        const size_t rem_bits = count & 7;
+        const size_t used_in_byte = num_bits & 7;
+        size_t byte_idx = num_bits >> 3;
+
+        if (used_in_byte == 0) {
+            if (full_bytes > 0) {
+                if (std::is_constant_evaluated()) {
+                    for (size_t i = 0; i < full_bytes; ++i) {
+                        buffer[byte_idx + i] = src[i];
+                    }
+                }
+                else {
+                    std::memcpy(buffer.data() + byte_idx, src.data(), full_bytes);
+                }
+
+                byte_idx += full_bytes;
+            }
+            if (rem_bits > 0) {
+                const uint8_t tail_mask = static_cast<uint8_t>(0xFFU << (8 - rem_bits));
+
+                buffer[byte_idx] = static_cast<uint8_t>(src[full_bytes] & tail_mask);
+            }
+
+            num_bits += count;
+
+            return;
+        }
+
+        const size_t free_in_byte = 8 - used_in_byte;
+        const uint8_t keep_mask = static_cast<uint8_t>(0xFFU << free_in_byte);
+        uint8_t carry = static_cast<uint8_t>(buffer[byte_idx] & keep_mask);
+
+        for (size_t i = 0; i < full_bytes; ++i) {
+            const uint8_t b = src[i];
+
+            buffer[byte_idx++] = static_cast<uint8_t>(carry | (b >> used_in_byte));
+            carry = static_cast<uint8_t>(b << free_in_byte);
+        }
+
+        if (rem_bits > 0) {
+            const uint8_t tail_mask = static_cast<uint8_t>(0xFFU << (8 - rem_bits));
+            const uint8_t b = static_cast<uint8_t>(src[full_bytes] & tail_mask);
+
+            buffer[byte_idx++] = static_cast<uint8_t>(carry | (b >> used_in_byte));
+
+            if (rem_bits > free_in_byte) {
+                buffer[byte_idx] = static_cast<uint8_t>(b << free_in_byte);
+            }
+        }
+        else {
+            buffer[byte_idx] = carry;
+        }
+
+        num_bits += count;
+    }
+
     constexpr void load_from_bytes(std::span<const uint8_t> bytes) {
         assert(bytes.size() * 8 <= capacity());
         num_bits = bytes.size() * 8;
@@ -163,7 +227,7 @@ public:
         }
     }
 
-    // Zero-copy view of a byte-aligned sub-region (e.g., Code Block segmentation)
+    // Zero-copy view of a byte-aligned sub-region (e.g., code block segmentation).
     constexpr PackedBitArray slice_bytes(size_t byte_offset, size_t slice_bits) {
         const size_t req_bytes = (slice_bits + 7) / 8;
         const size_t active = byte_count();
@@ -217,7 +281,7 @@ public:
         return bits_[idx];
     }
 
-    // O(1) zero-copy sub-slice (ideal for rate matching, interleaving, and QAM mapping)
+    // O(1) zero-copy sub-slice (ideal for rate matching, interleaving, and QAM mapping).
     constexpr UnpackedBitArray slice(size_t offset, size_t count) const {
         assert(offset + count <= bits_.size());
         return UnpackedBitArray(bits_.subspan(offset, count));
@@ -227,7 +291,7 @@ public:
     constexpr std::span<const uint8_t> span() const { return bits_; }
 };
 
-// Verify both types satisfy the BitArray interface
+// Verify both types satisfy the BitArray interface.
 static_assert(BitArray<PackedBitArray>);
 static_assert(BitArray<UnpackedBitArray>);
 

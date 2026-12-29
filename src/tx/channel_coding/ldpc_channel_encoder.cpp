@@ -1,4 +1,5 @@
 #include <cassert>
+#include <algorithm>
 #include "ldpc_channel_encoder.hpp"
 #include "crc.hpp"
 #include "ldpc_cyclic_block.hpp"
@@ -57,19 +58,21 @@ void LDPCChannelEncoder::encode(const PackedBitArray& tb, PackedBitArray& out, f
     const uint16_t num_initial_punctured_bits = 2 * lifting_size_info.z_c;
     
     for (int r = 0; r < num_cbs; ++r) {
-        const bool is_last_cb = r + 1 == num_cbs;
-        const uint16_t subspan_length = (is_last_cb ? cb_payload_length - tb_crc_length : cb_payload_length) / 8;
+        {
+            const bool is_last_cb = r + 1 == num_cbs;
+            const uint16_t subspan_length = (is_last_cb ? cb_payload_length - tb_crc_length : cb_payload_length) / 8;
 
-        codeword.load_from_bytes(tb.active_bytes().subspan(tb_byte_offset, subspan_length));
-        tb_byte_offset += subspan_length; // move the offset to point to the bytes that need to be copied for the next code block
-        // We can work with bytes for now because all the bit counts we are looking at here are still multiples of 8 (see the asserts above).
+            codeword.load_from_bytes(tb.active_bytes().subspan(tb_byte_offset, subspan_length));
+            tb_byte_offset += subspan_length; // move the offset to point to the bytes that need to be copied for the next code block
+            // We can work with bytes for now because all the bit counts we are looking at here are still multiples of 8 (see the asserts above).
 
-        // TB CRC attachment (see TB CRC)
-        // Attach the TB CRC to the last code block.
-        // The reason we do it here and not at the beginning is because there is nowhere to attach the TB CRC at that point (we keep tb const).
-        // At this point, we can append it to codeword.
-        if (is_last_cb) {
-            codeword.append_bits(tb_crc, tb_crc_length);
+            // TB CRC attachment (see TB CRC)
+            // Attach the TB CRC to the last code block.
+            // The reason we do it here and not at the beginning is because there is nowhere to attach the TB CRC at that point (we keep tb const).
+            // At this point, we can append it to codeword.
+            if (is_last_cb) {
+                codeword.append_bits(tb_crc, tb_crc_length);
+            }
         }
 
         // CB CRC attachment
@@ -93,9 +96,11 @@ void LDPCChannelEncoder::encode(const PackedBitArray& tb, PackedBitArray& out, f
         // Generate N + 2Z_c - K parity bits such that the parity matrix H multipled with the codeword equals 0 in 3GPP TS 38.212 5.3.2.
         // We are solving for the codeword and H comes from the selected (lifted) base graph and circular permutation matrices.
 
+        // Sum rotated systematic blocks per row (the left side of the parity equations).
+
         // Inner array size: the lifting size is at most 384 and divide by 8 bits per byte to get 48.
         // Outer array size: there are at most 46 rows in either base graph (max(46, 42)).
-        std::array<std::array<uint8_t, 48>, 46> accumulated_shifted_sys_block_buffers{};
+        std::array<std::array<uint8_t, 48>, 46> row_buffers{};
 
         for (size_t i = 0; i < bg.num_sys_cols; ++i) {
             const size_t cb_bit_offset = i * lifting_size_info.z_c;
@@ -110,10 +115,95 @@ void LDPCChannelEncoder::encode(const PackedBitArray& tb, PackedBitArray& out, f
                 const auto row_idx = col.rows[j];
                 const auto shift = col.shifts[j];
 
-                sys_block.xor_rotated_into(accumulated_shifted_sys_block_buffers[row_idx], shift, lifting_size_info.z_c);
+                sys_block.xor_rotated_into(row_buffers[row_idx], shift, lifting_size_info.z_c);
             }
         }
 
+        // Find p_0 using summed rotated systematic blocks s_0, s_1, s_2, and s_3, then inverse rotate.
+        // p0 = s0 + s1 + s2 + s3 and inverse shift at (bg.num, k_b). k_b is num_sys_cols.
+        
+        // We can use s_1 in BG1 or s_2 in BG2 (hence [bg.num]) as a buffer for p0 because it won't be used outside of solving for p_0.
+        auto& p0_buffer = row_buffers[bg.num];
+        const uint16_t num_bytes = (lifting_size_info.z_c + 7) / 8;
+        const auto p0_shifts = ldpc_base_graph::csc_column(bg, reduced_shifts, bg.num_sys_cols);
 
+        // These asserts should never trigger if ldpc_base_graphs.hpp matches the specification for base graphs in 3GPP TS 38.212 5.3.2.
+        // We need these asserts because if the base graphs are wrong, the function can (probably?) still complete.
+        assert(p0_shifts.rows[0] == 0);
+        assert(p0_shifts.rows[1] == bg.num); // row 1 for BG1, row 2 for BG2
+        assert(p0_shifts.rows[2] == 3);
+        // The shift at (0, k_b) should equal the shift at (3, k_b).
+        // Keep in mind that shifts[2] is actually the shift at row 3 since either row 1 and row 2 won't have a shift.
+        assert(p0_shifts.shifts[0] == p0_shifts.shifts[2]);
+
+        {
+            auto& s = row_buffers;
+
+            for (uint16_t b = 0; b < num_bytes; ++b) {
+                p0_buffer[b] = s[0][b] ^ s[1][b] ^ s[2][b] ^ s[3][b];
+            }
+
+            const uint16_t inverse_shift = [&]() -> uint16_t {
+                const auto p_rem = p0_shifts.shifts[1];
+
+                return (p_rem == 0) ? 0 : (lifting_size_info.z_c - p_rem);
+            }();
+
+            assert(inverse_shift < lifting_size_info.z_c);
+
+            // Inverse rotation
+            // We only need to inverse rotate if there is a non-zero shift.
+            if (inverse_shift != 0) {
+                // Temporary CyclicBlock for inverse rotation.
+                const auto p0_sum = CyclicBlock::from_bytes(p0_buffer, lifting_size_info.z_c);
+
+                std::fill_n(p0_buffer.begin(), num_bytes, uint8_t{0}); // reinit p_buffer with zeroes
+                p0_sum.xor_rotated_into(p0_buffer, inverse_shift, lifting_size_info.z_c);
+            }
+        }
+
+        const auto p0 = CyclicBlock::from_bytes(p0_buffer, lifting_size_info.z_c); // p_0 as a CyclicBlock for rotations
+        
+        // Find p_1 using s_0 and p_0 and find p_3 using s_3 and p_0.
+        // We find them at the same time because the shift at (0, k_b) and (3, k_b) are always the same.
+        // p_1 = s_0 + p_0 and shift at (0, k_b).
+        // p_3 = s_3 + p_0 and shift at (3, k_b).
+        // Shift at (0, k_b) = shift at (3, k_b).
+        auto& p1_buffer = row_buffers[0];
+        auto& p3_buffer = row_buffers[3];
+
+        // If the shift at (0, k_b) is 0, then there is no need for rotations and we can use plain XOR loops.
+        if (const uint16_t p0_row_0_3_shift = p0_shifts.shifts[0]; p0_row_0_3_shift == 0) {
+            for (uint16_t b = 0; b < num_bytes; ++b) {
+                p1_buffer[b] ^= p0_buffer[b];
+                p3_buffer[b] ^= p0_buffer[b];
+            }
+        }
+        else {
+            p0.xor_rotated_into(p1_buffer, p0_row_0_3_shift, lifting_size_info.z_c);
+            p0.xor_rotated_into(p3_buffer, p0_row_0_3_shift, lifting_size_info.z_c);
+        }
+
+        const auto p1 = CyclicBlock::from_bytes(p1_buffer, lifting_size_info.z_c);
+        const auto p3 = CyclicBlock::from_bytes(p3_buffer, lifting_size_info.z_c);
+
+        // Find p_2 using s_2 and p_3 for BG1 or s_1 and p_1 for BG2.
+        // p_2 = s_2 + p_3 for BG1 or p_2 = s_1 + p_1 for BG2.
+        auto& p2_buffer = row_buffers[bg.num == 1 ? 2 : 1];
+
+        // No rotation is needed because out of p_0, p_1, p_2, and p_3, only p_0 has non-zero shifts in the first four rows (i.e, the core parity submatrix), so we use a plain XOR loop instead of xor_rotated_into(). 
+        // This is why we only got p0_shifts.
+        {
+            const auto& p3_or_p1_buffer = (bg.num == 1) ? p3_buffer : p1_buffer;
+
+            for (uint16_t b = 0; b < num_bytes; ++b) {
+                p2_buffer[b] ^= p3_or_p1_buffer[b];
+            }
+        }
+
+        const auto p2 = CyclicBlock::from_bytes(p2_buffer, lifting_size_info.z_c);
+
+        // Make p_0, p_1, p_2, and p_3 indexable by 0, 1, 2, and 3.
+        const std::array<const CyclicBlock*, 4> core_parity_blocks = {&p0, &p1, &p2, &p3};
     }
 }
