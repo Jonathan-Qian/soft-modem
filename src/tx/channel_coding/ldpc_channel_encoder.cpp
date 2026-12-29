@@ -203,7 +203,54 @@ void LDPCChannelEncoder::encode(const PackedBitArray& tb, PackedBitArray& out, f
 
         const auto p2 = CyclicBlock::from_bytes(p2_buffer, lifting_size_info.z_c);
 
+        // Find p_n after p_3 using our solved p_0, p_1, p_2, and p_3 as well as s_n.
+        // Every remaining row has terms only at p_0, p_1, p_2, and p_3's columns plus one unknown term that requires no rotation.
+        // Except the last row, if this row's unknown term is p_n, the next row's unknown term is always p_n+1 (e.g., if a row has p_25 unknown, the next row has p_26 unknown).
+        // This is a result of the identity submatrix at the lower-right side of the base graph.
+        // That means we can XOR shifted p_0, p_1, p_2, and/or p_3 directly into the row buffer for s_n to get p_n.
+
         // Make p_0, p_1, p_2, and p_3 indexable by 0, 1, 2, and 3.
         const std::array<const CyclicBlock*, 4> core_parity_blocks = {&p0, &p1, &p2, &p3};
+        // Also make their buffers indexable by 0, 1, 2, and 3 for plain XOR loops.
+        const std::array<std::span<const uint8_t>, 4> core_parity_block_buffers = {
+            p0_buffer, p1_buffer, p2_buffer, p3_buffer
+        };
+
+        for (size_t i = 0; i < 4; ++i) {
+            // p_0, p_1, p_2, or p_3 CSC column where only the rows and shifts beyond row 3 are included.
+            const auto& column = ldpc_base_graph::csc_ext_column(bg, reduced_shifts, i);
+
+            for (size_t j = 0; j < column.rows.size(); ++j) {
+                assert(column.rows[j] >= 4 && column.rows[j] < bg.num_rows());
+
+                const auto shift = column.shifts[j];
+                auto& row_buffer = row_buffers[column.rows[j]];
+
+                // Plain XOR loop if no rotation required.
+                if (shift == 0) {
+                    const auto core_parity_block_buffer = core_parity_block_buffers[i];
+
+                    for (uint16_t b = 0; b < num_bytes; ++b) {
+                        row_buffer[b] ^= core_parity_block_buffer[b];
+                    }
+                }
+                else {
+                    core_parity_blocks[i]->xor_rotated_into(row_buffer, shift, lifting_size_info.z_c);
+                }
+            }
+        }
+
+        // We need to manually append p_0, p_1, p_2, and p_3 because their order in row_buffers is not the same as the order they should be appended in.
+        // We could also use a for loop on core_parity_block_buffers, but this is simpler.
+        codeword.append_packed_bits(p0_buffer, lifting_size_info.z_c);
+        codeword.append_packed_bits(p1_buffer, lifting_size_info.z_c);
+        codeword.append_packed_bits(p2_buffer, lifting_size_info.z_c);
+        codeword.append_packed_bits(p3_buffer, lifting_size_info.z_c);
+
+        // Append all remaining parity blocks.
+        // Since each row's unknown is one column right of the previous row's unknown, we can append all extension row buffers (i.e., starting from row 4) in order.
+        for (size_t i = 4; i < bg.num_rows(); ++i) {
+            codeword.append_packed_bits(row_buffers[i], lifting_size_info.z_c);
+        }
     }
 }
