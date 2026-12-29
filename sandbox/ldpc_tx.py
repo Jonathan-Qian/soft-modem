@@ -83,7 +83,7 @@ def encode(bits: bitarray, r: float):
 
         code_blocks.append(cb)
 
-    file_path = Path("base_graphs") / f"NR_{bg}_{ils}.txt"
+    file_path = Path(__file__).resolve().parent / "base_graphs" / f"NR_{bg}_{ils}.txt"
 
     circulants = {}
 
@@ -265,4 +265,5 @@ LIFTING_SIZES = create_ls()
 bits = bitarray('011010000110100110101010')
 print(bits)
 ds, null_start, null_end, bg, zc = encode(bits, 0.5)
+print(ds)
 print(rate_match(ds, null_start, null_end, bg, zc, 1, 4, 80, 0))
