@@ -9,8 +9,8 @@
 
 class LDPCChannelEncoder {
 private:
-    BaseGraph& bg;
-    LiftingSizeInfo& lifting_size_info;
+    const BaseGraph* bg;
+    LiftingSizeInfo lifting_size_info;
 
     // BUFFERS
     /* 3264 = 68 * 384 / 8
@@ -22,10 +22,14 @@ private:
     // Same buffer for base graph 1 and 2 so at most 274 (max(274, 159)) CSC non-zero elements.
     std::array<uint16_t, ldpc_base_graph::bg1.csc_num_non_zero()> reduced_shifts_buffer{};
 
-    void encode(const PackedBitArray& tb, PackedBitArray& out, float code_rate);
-
+    void encode(const PackedBitArray& tb, PackedBitArray& out, float code_rate, size_t num_bits_available, uint8_t num_transmission_layers, uint8_t modulation_order, uint8_t redundancy_version);
 public:
+    LDPCChannelEncoder() = default;
 
+    // placeholder
+    void encode_tb(const PackedBitArray& tb, PackedBitArray& out, float code_rate) {
+        encode(tb, out, code_rate, 0, 0, 0, 0);
+    }
 };
 
 #endif // LDPC_CHANNEL_ENCODER_HPP
